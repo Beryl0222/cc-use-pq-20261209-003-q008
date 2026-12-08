@@ -1,0 +1,8 @@
+{
+  "label": "travel",
+  "shows": [
+    "First",
+    "Second"
+  ],
+  "policy": "partial"
+}

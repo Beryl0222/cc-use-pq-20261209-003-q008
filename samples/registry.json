@@ -1,0 +1,79 @@
+{
+  "films": [
+    {
+      "id": "River",
+      "title": "灯下小路",
+      "duration": 60000,
+      "languages": [
+        "km",
+        "zh"
+      ]
+    },
+    {
+      "id": "Tree",
+      "title": "树前",
+      "duration": 14000,
+      "languages": [
+        "km"
+      ]
+    }
+  ],
+  "venues": [
+    {
+      "id": "village",
+      "name": "村边空场",
+      "lines": 3,
+      "width": 28,
+      "speed": 25,
+      "gap": 100
+    },
+    {
+      "id": "school",
+      "name": "学校操场",
+      "lines": 1,
+      "width": 4,
+      "speed": 8,
+      "gap": 100
+    }
+  ],
+  "shows": [
+    {
+      "id": "First",
+      "film": "River",
+      "venue": "village",
+      "language": "km",
+      "start": 100000,
+      "skip": [
+        {
+          "start": 6500,
+          "end": 8000,
+          "reason": "礼仪暂停"
+        }
+      ]
+    },
+    {
+      "id": "Second",
+      "film": "River",
+      "venue": "school",
+      "language": "km",
+      "start": 250000,
+      "skip": []
+    },
+    {
+      "id": "Third",
+      "film": "River",
+      "venue": "village",
+      "language": "zh",
+      "start": 320000,
+      "skip": []
+    },
+    {
+      "id": "Matinee",
+      "film": "Tree",
+      "venue": "school",
+      "language": "km",
+      "start": 390000,
+      "skip": []
+    }
+  ]
+}

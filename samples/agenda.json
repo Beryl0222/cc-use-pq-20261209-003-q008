@@ -1,0 +1,19 @@
+{
+  "name": "first",
+  "marks": [
+    {
+      "id": "prev",
+      "show": "First",
+      "start": 7000,
+      "length": 500,
+      "purpose": "检查静默说明"
+    },
+    {
+      "id": "open",
+      "show": "First",
+      "start": 1100,
+      "length": 200,
+      "purpose": "核对首句"
+    }
+  ]
+}

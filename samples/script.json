@@ -1,0 +1,38 @@
+{
+  "film": "River",
+  "language": "km",
+  "version": "runOne",
+  "cues": [
+    {
+      "id": "Opening",
+      "start": 1000,
+      "end": 4000,
+      "line": 1,
+      "align": "start",
+      "rows": [
+        "ភ្លៀងធ្លាក់ & 风",
+        "等一会"
+      ]
+    },
+    {
+      "id": "Lantern",
+      "start": 5000,
+      "end": 9500,
+      "line": null,
+      "align": "center",
+      "rows": [
+        "ចង្កៀង小灯"
+      ]
+    },
+    {
+      "id": "Road",
+      "start": 13000,
+      "end": 17000,
+      "line": null,
+      "align": "end",
+      "rows": [
+        "走这条路"
+      ]
+    }
+  ]
+}

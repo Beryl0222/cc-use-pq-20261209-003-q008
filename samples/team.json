@@ -1,0 +1,25 @@
+{
+  "stations": [
+    {
+      "venue": "village",
+      "operator": "Li",
+      "margin": 1000
+    },
+    {
+      "venue": "school",
+      "operator": "Rin",
+      "margin": 0
+    }
+  ],
+  "hours": [
+    {
+      "id": "pm",
+      "from": 0,
+      "to": 420000,
+      "personnel": [
+        "Li",
+        "Rin"
+      ]
+    }
+  ]
+}
