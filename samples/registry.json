@@ -25,7 +25,8 @@
       "lines": 3,
       "width": 28,
       "speed": 25,
-      "gap": 100
+      "gap": 100,
+      "pageBytes": 1024
     },
     {
       "id": "school",
@@ -33,7 +34,8 @@
       "lines": 1,
       "width": 4,
       "speed": 8,
-      "gap": 100
+      "gap": 100,
+      "pageBytes": 256
     }
   ],
   "shows": [

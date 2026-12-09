@@ -15,6 +15,7 @@ export interface Venue {
   width:number;
   speed:number;
   gap:number;
+  pageBytes?:number;
 }
 
 export interface Show {
@@ -74,10 +75,16 @@ function film(value:unknown,index:number):Film {
 }
 
 function venue(value:unknown,index:number):Venue {
-  const row=object(value,["id","name","lines","width","speed","gap"],"venue",index);
+  demand(value!==null && typeof value==="object" && !Array.isArray(value),"venue",index,0,"登记需要对象记录");
+  const row=value as Record<string,unknown>;
+  const required=["id","name","lines","width","speed","gap"];
+  demand(required.every(key=>Object.hasOwn(row,key)) &&
+    Object.keys(row).every(key=>required.includes(key)||key==="pageBytes"),
+    "venue",index,0,"场地登记有未知或缺少的字段");
   return {id:id(row.id,"venue"),name:name(row.name,"name"),
     lines:integer(row.lines,1,12,"lines"),width:integer(row.width,1,250,"width"),
-    speed:integer(row.speed,1,120,"speed"),gap:integer(row.gap,0,5000,"gap")};
+    speed:integer(row.speed,1,120,"speed"),gap:integer(row.gap,0,5000,"gap"),
+    pageBytes:row.pageBytes===undefined?undefined:integer(row.pageBytes,1,1024*1024,"pageBytes")};
 }
 
 function show(value:unknown,index:number):Show {

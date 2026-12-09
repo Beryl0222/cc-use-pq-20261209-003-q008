@@ -2,7 +2,7 @@ import { manufacture,scriptFrom } from "./author.js";
 import { circuit,circuitTeam } from "./circuit.js";
 import { blackoutAudit,density } from "./diagnostics.js";
 import { assertRelease,release,releaseRequest } from "./release.js";
-import { compareTracks,loadTrack,readConfig,trackIdentity } from "./assets.js";
+import { compareTracks,loadTrack,readConfig,trackIdentity,type Track } from "./assets.js";
 import { compareVersions,ranges } from "./compare.js";
 import { dashboard,pageCues } from "./desk.js";
 import { delivery,verifyDeliverable,writeResult } from "./delivery.js";
@@ -16,6 +16,14 @@ import { libraryReview,readLibrary } from "./library.js";
 import { compareShows } from "./compare-show.js";
 
 import { agenda,readAgenda } from "./agenda.js";
+import {
+  paginate,paginateWindows,replayReport,writePageBundle,PAGE_SCHEMA,
+  type PagePackage,type PageWindowReport,type TimeWindow,
+} from "./paging.js";
+
+const pageOptions=["limit","page-bytes","page-limit","max-bytes","max-page-bytes","max-page-size",
+  "page-size","cap","from","to","ranges","output","dir","partial","strict","registry","show"] as const;
+const replayOptions=["package"] as const;
 
 const commands={
   agenda:["agenda"],
@@ -41,6 +49,16 @@ const commands={
   coverage:["from","to"],
   deliver:["show","output"],
   verify:["show","delivery"],
+  pages:pageOptions,
+  page:pageOptions,
+  paging:pageOptions,
+  paginate:pageOptions,
+  packet:pageOptions,
+  bundle:pageOptions,
+  "page-replay":replayOptions,
+  "page-verify":replayOptions,
+  "replay-pages":replayOptions,
+  replay:replayOptions,
 } as const;
 
 type Command=keyof typeof commands;
@@ -81,6 +99,39 @@ class Options{
   }
 }
 
+const PAGE_COMMANDS=new Set<string>(["pages","page","paging","paginate","packet","bundle"]);
+const REPLAY_COMMANDS=new Set<string>(["page-replay","page-verify","replay-pages","replay"]);
+
+function resolvePageLimit(options:Options):number|undefined{
+  const raw=["limit","page-bytes","page-limit","max-bytes","max-page-bytes","max-page-size","page-size","cap"]
+    .map(name=>options.optional(name)).find(value=>value!==undefined);
+  if(raw===undefined) return undefined;
+  demand(/^[1-9][0-9]{0,9}$/.test(raw),"page_limit",0,0,"每页字节上限需要正整数");
+  return integer(Number(raw),1,1024*1024,"page_limit");
+}
+
+function readPageWindows(options:Options):TimeWindow[]|undefined{
+  const raw=options.optional("ranges");
+  if(raw===undefined) return undefined;
+  const windows=raw.split(",").map((pair,index)=>{
+    const match=/^(\d+)-(\d+)$/.exec(pair.trim());
+    demand(match,"page_window",0,0,"固定范围需写成 起-止 毫秒，多条用逗号分隔");
+    const from=Number(match[1]), to=Number(match[2]);
+    demand(Number.isSafeInteger(from)&&Number.isSafeInteger(to)&&from<to&&to<=36_000_000,
+      "page_window",0,0,"固定时间范围无效");
+    return {id:"range-"+String(index+1).padStart(2,"0"),from,to};
+  });
+  demand(windows.length>=1&&windows.length<=32,"page_window",0,0,"固定范围数量超出允许范围");
+  demand(new Set(windows.map(row=>row.id)).size===windows.length,"page_window",0,0,"固定范围标识重复");
+  return windows;
+}
+
+function reportHasRejections(report:PagePackage|PageWindowReport):boolean{
+  return report.schema===PAGE_SCHEMA
+    ? report.rejected.length>0
+    : report.windows.some(row=>row.package.rejected.length>0);
+}
+
 async function run(command:Command,options:Options){
   if(command==="author"){
     const draft=manufacture(await readConfig(options.value("script"),32*1024*1024));
@@ -105,6 +156,53 @@ async function run(command:Command,options:Options){
     const registry=new Registry(await readConfig(options.value("registry")));
     const locale=options.optional("language");
     return venuesForFilm(registry,id(options.value("film"),"film"),locale?language(locale):undefined);
+  }
+  if(PAGE_COMMANDS.has(command)){
+    let limit=resolvePageLimit(options);
+    if(limit===undefined){
+      const registryPath=options.optional("registry");
+      const showId=options.optional("show");
+      demand(registryPath!==undefined&&showId!==undefined,
+        "page_limit",0,0,"缺少 --limit；也可用 --registry 与 --show 读取场地登记的 pageBytes");
+      const registry=new Registry(await readConfig(registryPath));
+      const venue=registry.forShow(id(showId,"show")).venue;
+      demand(venue.pageBytes!==undefined,"page_limit",0,0,"场地登记未提供每页字节上限 pageBytes");
+      limit=venue.pageBytes;
+    }
+    const file=options.value("file");
+    const trackId=trackIdentity(await readConfig(options.value("track"),32768));
+    const chunk=options.number("chunk",1024*1024,8192);
+    const partial=options.yes("partial");
+    const parsed=await loadTrack(file,trackId,chunk,partial);
+    const ranges=readPageWindows(options);
+    let window:TimeWindow|undefined;
+    const fromRaw=options.optional("from");
+    const toRaw=options.optional("to");
+    if(fromRaw!==undefined||toRaw!==undefined){
+      const bound=2*24*3_600_000;
+      const from=fromRaw!==undefined?options.number("from",bound):0;
+      const to=toRaw!==undefined?options.number("to",bound):bound;
+      demand(from<to,"time_window",0,0,"换页时间边界有误");
+      window={from,to};
+    }
+    const report:PagePackage|PageWindowReport=ranges
+      ? paginateWindows(parsed,limit,ranges)
+      : paginate(parsed,{limit,window,partial});
+    const output=options.optional("output");
+    if(output!==undefined) await writeResult(output,JSON.stringify(report,null,2)+"\n");
+    const dir=options.optional("dir");
+    const bundle=dir!==undefined?await writePageBundle(dir,report):undefined;
+    if(options.yes("strict")&&reportHasRejections(report)) process.exitCode=2;
+    return bundle===undefined?report:{...report,bundle};
+  }
+  if(REPLAY_COMMANDS.has(command)){
+    const saved=await readConfig(options.value("package"),128*1024*1024);
+    let track:Track|undefined;
+    if(options.optional("file")!==undefined&&options.optional("track")!==undefined){
+      const trackId=trackIdentity(await readConfig(options.value("track"),32768));
+      track=await loadTrack(options.value("file"),trackId,options.number("chunk",1024*1024,8192));
+    }
+    return replayReport(saved,track);
   }
   const path=options.value("file");
   const trackId=trackIdentity(await readConfig(options.value("track"),32768));
@@ -163,6 +261,7 @@ async function run(command:Command,options:Options){
       return verifyDeliverable(delivery(registry,parsed,plan),saved.output,saved.proof);
     }
   }
+  throw new MaterialError("command",0,0,"未知操作");
 }
 
 try{
